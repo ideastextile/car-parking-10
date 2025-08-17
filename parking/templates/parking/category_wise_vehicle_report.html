@@ -1,0 +1,317 @@
+{% extends 'parking/base.html' %}
+
+{% block title %}Category-wise Vehicle Report - SmartPark{% endblock %}
+
+{% block content %}
+<style>
+    /* Chart height fix */
+    .chart-container {
+        height: 250px;
+        max-height: 300px;
+    }
+    /* Card padding reduce */
+    .card {
+        padding: 1rem;
+    }
+</style>
+
+<div class="page-header">
+    <h1 class="page-title">Category-wise Vehicle Report</h1>
+    <p class="page-subtitle">View vehicle statistics by category and type</p>
+</div>
+
+<div class="card">
+    <div class="flex justify-between items-center mb-4">
+        <h2 class="text-xl font-bold text-gray-800">Report Filters</h2>
+        <div class="flex gap-2">
+            <button onclick="exportReport('csv')" class="btn btn-secondary">
+                📄 Export CSV
+            </button>
+            <button onclick="refreshReport()" class="btn btn-primary">
+                🔄 Refresh
+            </button>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+        <div class="form-group">
+            <label class="form-label">Report Period</label>
+            <select id="reportPeriod" class="form-control">
+                <option value="daily">Today</option>
+                <option value="weekly">This Week</option>
+                <option value="monthly">This Month</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label class="form-label">Start Date</label>
+            <input type="date" id="startDate" class="form-control">
+        </div>
+        <div class="form-group">
+            <label class="form-label">End Date</label>
+            <input type="date" id="endDate" class="form-control">
+        </div>
+    </div>
+
+    <button onclick="generateReport()" class="btn btn-primary mb-4">
+        📊 Generate Report
+    </button>
+</div>
+
+<!-- Report Results -->
+<div id="reportResults" class="hidden">
+    <!-- Summary Cards -->
+    <div class="stats-grid mb-4">
+        <div class="stat-card blue">
+            <div class="stat-header">
+                <span class="stat-title">Total Vehicles</span>
+                <span class="stat-icon">🚗</span>
+            </div>
+            <div class="stat-value" id="totalVehicles">0</div>
+        </div>
+        <div class="stat-card green">
+            <div class="stat-header">
+                <span class="stat-title">Total Revenue</span>
+                <span class="stat-icon">💰</span>
+            </div>
+            <div class="stat-value" id="totalRevenue">Rs0.00</div>
+        </div>
+        <div class="stat-card purple">
+            <div class="stat-header">
+                <span class="stat-title">Monthly Pass</span>
+                <span class="stat-icon">🎫</span>
+            </div>
+            <div class="stat-value" id="monthlyPassCount">0</div>
+        </div>
+        <div class="stat-card teal">
+            <div class="stat-header">
+                <span class="stat-title">Regular Vehicles</span>
+                <span class="stat-icon">🚙</span>
+            </div>
+            <div class="stat-value" id="regularCount">0</div>
+        </div>
+    </div>
+
+    <!-- Category Breakdown Table -->
+    <div class="card">
+        <h3 class="text-xl font-bold text-gray-800 mb-3">Category Breakdown</h3>
+        <div class="overflow-x-auto">
+            <table class="w-full border-collapse text-sm">
+                <thead>
+                    <tr class="bg-gray-50">
+                        <th class="border border-gray-300 px-3 py-2 text-left font-semibold">Vehicle Type</th>
+                        <th class="border border-gray-300 px-3 py-2 text-center font-semibold">Total Vehicles</th>
+                        <th class="border border-gray-300 px-3 py-2 text-center font-semibold">Monthly Pass</th>
+                        <th class="border border-gray-300 px-3 py-2 text-center font-semibold">Regular</th>
+                        <th class="border border-gray-300 px-3 py-2 text-center font-semibold">Total Amount</th>
+                        <th class="border border-gray-300 px-3 py-2 text-center font-semibold">Regular Revenue</th>
+                        <th class="border border-gray-300 px-3 py-2 text-center font-semibold">Avg Fee</th>
+                    </tr>
+                </thead>
+                <tbody id="categoryTableBody">
+                    <!-- Data will be populated by JavaScript -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Charts Section -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
+        <div class="card chart-container">
+            <h3 class="text-xl font-bold text-gray-800 mb-3">Vehicle Distribution</h3>
+            <canvas id="vehicleDistributionChart"></canvas>
+        </div>
+        <div class="card chart-container">
+            <h3 class="text-xl font-bold text-gray-800 mb-3">Revenue by Category</h3>
+            <canvas id="revenueChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- Loading Indicator -->
+<div id="loadingIndicator" class="hidden text-center py-6">
+    <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+    <p class="mt-2 text-gray-600">Generating report...</p>
+</div>
+
+{% endblock %}
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+let currentReportData = null;
+let vehicleChart = null;
+let revenueChart = null;
+
+const CHART_COLORS = [
+    '#3b82f6', '#8b5cf6', '#10b981', '#f97316', '#ef4444', '#6366f1',
+    '#d946ef', '#06b6d4', '#f59e0b', '#84cc16'
+];
+
+function generateReport() {
+    const period = document.getElementById('reportPeriod').value;
+    const startDate = document.getElementById('startDate').value;
+    const endDate = document.getElementById('endDate').value;
+
+    document.getElementById('loadingIndicator').classList.remove('hidden');
+    document.getElementById('reportResults').classList.add('hidden');
+
+    fetch('{% url "parking:category_wise_vehicle_report" %}', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken')
+        },
+        body: JSON.stringify({
+            period: period,
+            start_date: startDate || null,
+            end_date: endDate || null
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            currentReportData = data.data;
+            displayReport(data.data);
+        } else {
+            showAlert('Error generating report: ' + (data.error || 'Unknown error'), 'error');
+        }
+    })
+    .catch(() => {
+        showAlert('Error generating report', 'error');
+    })
+    .finally(() => {
+        document.getElementById('loadingIndicator').classList.add('hidden');
+    });
+}
+
+function displayReport(data) {
+    document.getElementById('totalVehicles').textContent = data.totals.total_vehicles;
+    document.getElementById('totalRevenue').textContent = 'Rs' + data.totals.total_amount.toFixed(2);
+    document.getElementById('monthlyPassCount').textContent = data.totals.total_monthly_pass;
+    document.getElementById('regularCount').textContent = data.totals.total_regular;
+
+    const tableBody = document.getElementById('categoryTableBody');
+    tableBody.innerHTML = '';
+
+    Object.entries(data.categories).forEach(([vehicleType, categoryData]) => {
+        const row = document.createElement('tr');
+        row.innerHTML = `
+            <td class="border border-gray-300 px-3 py-2 font-medium capitalize">${vehicleType.replace(/_/g, ' ')}</td>
+            <td class="border border-gray-300 px-3 py-2 text-center">${categoryData.total_vehicles}</td>
+            <td class="border border-gray-300 px-3 py-2 text-center">${categoryData.monthly_pass_count}</td>
+            <td class="border border-gray-300 px-3 py-2 text-center">${categoryData.regular_count}</td>
+            <td class="border border-gray-300 px-3 py-2 text-center">Rs${categoryData.total_amount.toFixed(2)}</td>
+            <td class="border border-gray-300 px-3 py-2 text-center">Rs${categoryData.regular_revenue.toFixed(2)}</td>
+            <td class="border border-gray-300 px-3 py-2 text-center">Rs${categoryData.average_fee.toFixed(2)}</td>
+        `;
+        tableBody.appendChild(row);
+    });
+
+    updateCharts(data);
+    document.getElementById('reportResults').classList.remove('hidden');
+}
+
+function updateCharts(data) {
+    const categories = Object.keys(data.categories);
+    const vehicleCounts = categories.map(cat => data.categories[cat].total_vehicles);
+    const revenues = categories.map(cat => data.categories[cat].total_amount);
+    const backgroundColors = categories.map((_, i) => CHART_COLORS[i % CHART_COLORS.length]);
+
+    const chartOptions = {
+        responsive: true,
+        maintainAspectRatio: true,
+        aspectRatio: 2,
+        plugins: { legend: { position: 'bottom' } }
+    };
+
+    if (vehicleChart) vehicleChart.destroy();
+    vehicleChart = new Chart(document.getElementById('vehicleDistributionChart'), {
+        type: 'doughnut',
+        data: {
+            labels: categories.map(cat => cat.replace(/_/g, ' ')),
+            datasets: [{ data: vehicleCounts, backgroundColor: backgroundColors }]
+        },
+        options: chartOptions
+    });
+
+    if (revenueChart) revenueChart.destroy();
+    revenueChart = new Chart(document.getElementById('revenueChart'), {
+        type: 'bar',
+        data: {
+            labels: categories.map(cat => cat.replace(/_/g, ' ')),
+            datasets: [{
+                label: 'Revenue (Rs)',
+                data: revenues,
+                backgroundColor: backgroundColors
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            aspectRatio: 2,
+            plugins: { legend: { display: false } },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: { callback: v => 'Rs' + v.toFixed(2) }
+                }
+            }
+        }
+    });
+}
+
+function exportReport(format) {
+    if (!currentReportData) {
+        showAlert('Please generate a report first', 'error');
+        return;
+    }
+    if (format === 'csv') {
+        const headers = ['Vehicle Type', 'Total Vehicles', 'Monthly Pass', 'Regular', 'Total Amount', 'Regular Revenue', 'Avg Fee'];
+        const rows = Object.entries(currentReportData.categories).map(([t, d]) => [
+            t.replace(/_/g, ' '),
+            d.total_vehicles,
+            d.monthly_pass_count,
+            d.regular_count,
+            d.total_amount.toFixed(2),
+            d.regular_revenue.toFixed(2),
+            d.average_fee.toFixed(2)
+        ]);
+        let csvContent = "data:text/csv;charset=utf-8," + headers.join(",") + "\n" + rows.map(e => e.join(",")).join("\n");
+        const link = document.createElement("a");
+        link.href = encodeURI(csvContent);
+        link.download = `category_wise_report_${document.getElementById('reportPeriod').value}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        showAlert('Report exported successfully', 'success');
+    }
+}
+
+function refreshReport() {
+    if (currentReportData) generateReport();
+}
+
+function getCookie(name) {
+    let cookieValue = null;
+    document.cookie.split(';').forEach(cookie => {
+        cookie = cookie.trim();
+        if (cookie.startsWith(name + '=')) {
+            cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+        }
+    });
+    return cookieValue;
+}
+
+function showAlert(message, type) {
+    alert(`${type.toUpperCase()}: ${message}`);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    generateReport();
+    document.getElementById('reportPeriod').addEventListener('change', function() {
+        const disabled = this.value !== 'custom';
+        document.getElementById('startDate').disabled = disabled;
+        document.getElementById('endDate').disabled = disabled;
+    });
+});
+</script>
+{% endblock %}

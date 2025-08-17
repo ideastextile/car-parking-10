@@ -21,7 +21,7 @@
     </div>
     <div class="bg-gradient-to-r from-indigo-100 to-indigo-50 border border-indigo-200 rounded-2xl shadow-lg p-6 hover:scale-105 transform transition duration-300">
       <h2 class="text-md font-semibold text-indigo-700">📊 Total Vehicles</h2>
-      <h3 class="mt-4 text-4xl font-extrabold text-indigo-800">{{ total_vehicles }}</h3>
+      <h3 class="mt-4 text-4xl font-extrabold text-indigo-800">{{ total_parking }}</h3>
       <p class="text-sm text-gray-500 mt-1">Total records in system</p>
     </div>
   </div>
@@ -43,11 +43,16 @@
     </div>
     <!-- Filter Buttons for Regular -->
     <div id="regular-filter-container" class="flex gap-2 my-4">
-       <input type="text" id="regular-search" placeholder="🔍 Search by License Plate..." class="w-full md:w-1/3 px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-400">
-      <button class="filter-btn active-filter" data-type="all">All</button>
+       {% comment %} <input type="text" id="regular-search" placeholder="🔍 Search by License Plate..." class="w-full md:w-1/3 px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-400"> {% endcomment %}
+       <form method="get" action="" class="flex flex-1 flex-col md:flex-row items-stretch gap-3">
+       <input type="text" name="q" value="{{ search_query }}"placeholder="🔍 Search by License Plate..."class="w-full md:w-1/3 px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-400">
+      <button type="submit" class="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600"> Search</button>
+      </form>
+       <button class="filter-btn active-filter" data-type="all">All</button>
       <button class="filter-btn" data-type="car">Car</button>
       <button class="filter-btn" data-type="motorcycle">Motorcycle</button>
       <button class="filter-btn" data-type="others">Others</button>
+      
     </div>
     <div class="overflow-x-auto shadow-xl rounded-2xl bg-white/80 backdrop-blur-lg ring-1 ring-gray-200 p-4">
       <table class="min-w-full table-auto text-sm text-gray-800">
@@ -79,6 +84,22 @@
         </tbody>
       </table>
     </div>
+  <!--independent pagination-->
+   <div class="mt-4 flex justify-center gap-2">
+  {% if regular_vehicles.has_previous %}
+    <a href="?regular_page={{ regular_vehicles.previous_page_number }}&q={{ search_query }}" class="px-3 py-1 bg-gray-200 rounded-lg">⬅ Prev</a>
+  {% endif %}
+
+  <span class="px-3 py-1 bg-blue-500 text-white rounded-lg">
+    Page {{ regular_vehicles.number }} of {{ regular_vehicles.paginator.num_pages }}
+  </span>
+
+  {% if regular_vehicles.has_next %}
+    <a href="?regular_page={{ regular_vehicles.next_page_number }}&q={{ search_query }}" class="px-3 py-1 bg-gray-200 rounded-lg">Next ➡</a>
+  {% endif %}
+</div>
+
+
   </div>
 
   <!-- Monthly Pass Section -->
@@ -129,9 +150,27 @@
           </tbody>
         </table>
       </div>
-    </div>
+    </div> 
+    <!--independent pagination-->
+ <div class="mt-4 flex justify-center gap-2">
+  {% if regular_vehicles.has_previous %}
+    <a href="?regular_page={{ regular_vehicles.previous_page_number }}&q={{ search_query }}" class="px-3 py-1 bg-gray-200 rounded-lg">⬅ Prev</a>
+  {% endif %}
+
+  <span class="px-3 py-1 bg-blue-500 text-white rounded-lg">
+    Page {{ regular_vehicles.number }} of {{ regular_vehicles.paginator.num_pages }}
+  </span>
+
+  {% if regular_vehicles.has_next %}
+    <a href="?regular_page={{ regular_vehicles.next_page_number }}&q={{ search_query }}" class="px-3 py-1 bg-gray-200 rounded-lg">Next ➡</a>
+  {% endif %}
+</div>
+
+
+  
   </div>
  
+
 
   <!-- Backup & Restore Section -->
   <div class="mt-8 bg-white rounded-xl shadow-lg p-6 space-y-6">
@@ -139,7 +178,7 @@
     <button onclick="showConfirmModal()" class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg shadow transition duration-300">
           🗑️ Reset All Data
         </button>
-
+ 
     <!-- Download Backup Button -->
     <form action="{% url 'parking:download_backup' %}" method="get" class="flex items-center justify-between bg-blue-100 rounded-lg p-4">
       <p class="text-gray-700">Download a backup of your parking data.</p>
@@ -337,11 +376,11 @@ document.addEventListener("DOMContentLoaded", function () {
 {% comment %} ----------- {% endcomment %}
 <script>
 document.addEventListener("DOMContentLoaded", function () {
-    // ... (Tab switching and filtering logic from previous response remains the same) ...
-
-    // --- Reset Modal Logic ---
     const confirmModal = document.getElementById('confirmModal');
     const resetCodeInput = document.getElementById('resetCodeInput');
+
+    // ✅ Django se aya code
+    const userResetCode = "{{ reset_code }}";
 
     window.showConfirmModal = function() {
         confirmModal.classList.remove('hidden');
@@ -353,17 +392,15 @@ document.addEventListener("DOMContentLoaded", function () {
 
     window.confirmReset = function() {
         const code = resetCodeInput.value.trim();
-        
-        // 🔐 IMPORTANT: Change this code to something secure!
-        if (code === "1010") { 
-            // Send reset request to the backend
+
+        if (code === userResetCode) {  // ✅ DB wala code check hoga
             fetch("{% url 'parking:clear_data' %}", {
                 method: "POST",
                 headers: {
                     'Content-Type': 'application/json',
                     'X-CSRFToken': '{{ csrf_token }}',
                 },
-                body: JSON.stringify({ confirmed: true, type: 'monthly' }) // Specify type
+                body: JSON.stringify({ confirmed: true, type: 'monthly' })
             })
             .then(res => res.json())
             .then(data => {
@@ -383,9 +420,9 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     }
 
-    // Set initial state
     switchTab('regular');
 });
 </script>
+
 
 {% endblock %}

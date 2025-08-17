@@ -75,26 +75,52 @@
 
 <!-- Recent Exits Section -->
 <div class="mt-10">
-    <h2 class="text-2xl font-bold mb-6">🚗 Last 5 Exited Vehicles</h2>
-    <div class="bg-white rounded-2xl shadow-lg p-6">
-        <div class="overflow-x-auto">
-            <table class="min-w-full table-auto text-sm">
-                <thead class="bg-gray-100">
-                    <tr>
-                        <th class="px-4 py-3 text-left">License Plate</th>
-                        <th class="px-4 py-3 text-left">Vehicle Type</th>
-                        <th class="px-4 py-3 text-left">Exit Time</th>
-                        <th class="px-4 py-3 text-left">Duration</th>
-                        <th class="px-4 py-3 text-left">Parking Fee</th>
-                    </tr>
-                </thead>
-                <tbody id="recent-exits-table">
-                    <!-- Data will be populated by JavaScript -->
-                </tbody>
-            </table>
-        </div>
+  <h2 class="text-2xl font-bold mb-6">🚗 Last 5 Exited Vehicles</h2>
+  <div class="bg-white rounded-2xl shadow-lg p-6">
+    <ul class="space-y-4">
+  {% for record in last_exited %}
+  <li class="p-4 bg-gray-50 rounded-xl shadow-sm hover:shadow-md transition">
+    <div class="flex justify-between items-start">
+      <div>
+        <!-- Car Number + Vehicle Type -->
+        <p class="text-lg font-semibold text-gray-800">
+           {{ record.vehicle.license_plate }}
+          <span class="text-sm text-gray-500">({{ record.vehicle.vehicle_type }})</span>
+        </p>
+
+        <!-- Exit Time -->
+        <p class="text-sm text-gray-600 mt-1">
+          <span class="font-medium">Exit:</span>
+          {{ record.exit_time|date:"d M Y, h:i A" }}
+        </p>
+
+        <!-- Duration -->
+        {% comment %} <p class="text-sm text-gray-600 mt-1">
+          <span class="font-medium">Duration:</span>
+          {% if record.get_parking_duration %}
+            {{ record.get_parking_duration }} mins
+          {% else %}
+            -
+          {% endif %}
+        </p> {% endcomment %}
+      </div>
+
+      <!-- Parking Fee -->
+      <div class="text-right">
+        <p class="text-green-600 font-bold text-lg">
+          Rs. {{ record.parking_fee }}
+        </p>
+      </div>
     </div>
+  </li>
+  {% empty %}
+  <li class="text-center text-gray-500">No exited vehicles yet.</li>
+  {% endfor %}
+</ul>
+  </div>
 </div>
+
+
 
 <!-- Parking Usage Prediction -->
 <div class="mt-10">
@@ -149,7 +175,8 @@ document.addEventListener('DOMContentLoaded', function() {
                         <td class="px-4 py-3 capitalize">${exit.vehicle_type}</td>
                         <td class="px-4 py-3">${exit.exit_time}</td>
                         <td class="px-4 py-3">${exit.duration} min</td>
-                        <td class="px-4 py-3">Rs${parseFloat(exit.parking_fee).toFixed(2)}</td>
+                        {% comment %} <td class="px-4 py-3">Rs${parseFloat(exit.parking_fee).toFixed(2)}</td> {% endcomment %}
+                        
                     `;
                     tableBody.appendChild(row);
                 });

@@ -1,5 +1,6 @@
 from django.contrib import admin
-from .models import Vehicle, ParkingRecord, ParkingSettings, Profile, PricingConfig , ReceiptNotice
+from .models import Vehicle, ParkingRecord, ParkingSettings, Profile, PricingConfig , ReceiptNotice, ResetCode
+
 
 @admin.register(Profile)
 class ProfileAdmin(admin.ModelAdmin):
@@ -23,11 +24,21 @@ class ParkingRecordAdmin(admin.ModelAdmin):
 class ParkingSettingsAdmin(admin.ModelAdmin):
     list_display = ('barrier_open', 'last_data_clear')
 
+
 @admin.register(PricingConfig)
 class PricingConfigAdmin(admin.ModelAdmin):
-    list_display = ('user', 'car_price_per_hour', 'motorcycle_price_per_hour', 'others_price_per_hour')
-    list_filter = ('user',)
+    list_display = ("user", "car_price", "motorcycle_price", "others_price", "updated_at")
+    list_filter = ("user", "updated_at")
+    search_fields = ("user__username",)
+    readonly_fields = ("created_at", "updated_at")
 
 @admin.register(ReceiptNotice)
 class ReceiptNoticeAdmin(admin.ModelAdmin):
     list_display = ('message', 'active')
+
+
+
+@admin.register(ResetCode)
+class ResetCodeAdmin(admin.ModelAdmin):
+    list_display = ("user", "code", "updated_at")
+    search_fields = ("user__username", "code")

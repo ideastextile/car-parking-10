@@ -1,0 +1,121 @@
+{% extends 'parking/base.html' %}
+{% load static %}
+{% block content %}
+<style>
+    /* Dashboard background */
+    body {
+        background: linear-gradient(135deg, #1a1f36, #2c3e50);
+        color: white;
+    }
+
+    /* 3D Card Styling */
+    .stat-card {
+        border: none;
+        border-radius: 15px;
+        padding: 20px;
+        color: white;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+    .stat-card:hover {
+        transform: translateY(-8px) scale(1.03);
+        box-shadow: 0 15px 35px rgba(0,0,0,0.5);
+    }
+
+    .bg-gradient-primary {
+        background: linear-gradient(45deg, #00c6ff, #0072ff);
+    }
+    .bg-gradient-warning {
+        background: linear-gradient(45deg, #f7971e, #ffd200);
+    }
+    .bg-gradient-danger {
+        background: linear-gradient(45deg, #ff416c, #ff4b2b);
+    }
+
+    /* Table Styling */
+    .table-modern {
+        border-collapse: separate;
+        border-spacing: 0 10px;
+    }
+    .table-modern thead {
+        background: rgba(255,255,255,0.1);
+    }
+    .table-modern th {
+        padding: 15px;
+        font-weight: bold;
+        color: #ffd;
+    }
+    .table-modern tbody tr {
+        background: rgba(255,255,255,0.05);
+        border-radius: 10px;
+        transition: transform 0.2s ease;
+    }
+    .table-modern tbody tr:hover {
+        transform: scale(1.02);
+        background: rgba(255,255,255,0.15);
+    }
+    .table-modern td {
+        padding: 15px;
+        color: #fff;
+    }
+</style>
+
+<div class="container mt-5">
+    <h2 class="mb-5 text-center fw-bold">🚗 Vehicle Tracking Dashboard - {{ parking_name }}</h2>
+
+    <!-- Stats Cards -->
+    <div class="row g-4">
+        <div class="col-md-4">
+            <div class="stat-card bg-gradient-primary text-center">
+                <h5>Currently Parked</h5>
+                <h1 class="fw-bold">{{ currently_parked }}</h1>
+            </div>
+        </div>
+        
+        <div class="col-md-4">
+            <div class="stat-card bg-gradient-warning text-center">
+                <h5>Long Term Parked (24h+)</h5>
+                <h1 class="fw-bold">{{ long_term_count }}</h1>
+            </div>
+        </div>
+        
+        <div class="col-md-4">
+            <div class="stat-card bg-gradient-danger text-center">
+                <h5>Unresolved Discrepancies</h5>
+                <h1 class="fw-bold">{{ unresolved_discrepancies }}</h1>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Alerts Table -->
+    <div class="card mt-5" style="background: rgba(0,0,0,0.4); border-radius: 15px;">
+        <div class="card-header text-white fw-bold" style="background: rgba(255,255,255,0.1); border-radius: 15px 15px 0 0;">
+            📢 Recent Long-Term Parking Alerts
+        </div>
+        <div class="card-body">
+            <table class="table table-modern w-100">
+                <thead>
+                    <tr>
+                        <th>Vehicle</th>
+                        <th>Entry Time</th>
+                        <th>Alert Date</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for alert in recent_alerts %}
+                        <tr>
+                            <td>{{ alert.parking_record.vehicle.license_plate }}</td>
+                            <td>{{ alert.parking_record.entry_time|date:"Y-m-d H:i" }}</td>
+                            <td>{{ alert.alert_date|date:"Y-m-d H:i" }}</td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="3" class="text-center text-muted">No recent alerts 🚫</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

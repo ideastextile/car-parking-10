@@ -84,12 +84,9 @@ document.addEventListener('DOMContentLoaded', function() {
     fetch('/api/revenue-analytics/')
         .then(response => response.json())
         .then(data => {
-            // Update revenue cards
-            document.getElementById('daily-revenue').textContent = 'Rs' + parseFloat(data.daily_revenue).toFixed(2);
-            document.getElementById('weekly-revenue').textContent = 'Rs' + parseFloat(data.weekly_revenue).toFixed(2);
-            document.getElementById('monthly-revenue').textContent = 'Rs' + parseFloat(data.monthly_revenue).toFixed(2);
-
-            // Create revenue chart
+             document.getElementById("daily-revenue").textContent = 'Rs' + parseFloat(data.daily_revenue).toFixed(2);
+            document.getElementById("weekly-revenue").textContent = 'Rs' + parseFloat(data.weekly_revenue).toFixed(2);
+            document.getElementById("monthly-revenue").textContent = 'Rs' + parseFloat(data.monthly_revenue).toFixed(2);    // Create revenue chart
             const ctx = document.getElementById('revenueChart').getContext('2d');
             new Chart(ctx, {
                 type: 'line',
@@ -99,7 +96,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
                     }),
                     datasets: [{
-                        label: 'Daily Revenue ($)',
+                        label: 'Daily Revenue (Rs)',
                         data: data.daily_data.map(item => item.revenue),
                         borderColor: 'rgb(59, 130, 246)',
                         backgroundColor: 'rgba(59, 130, 246, 0.1)',
@@ -141,9 +138,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 
                 row.innerHTML = `
                     <td class="px-4 py-3 capitalize">${item.vehicle__vehicle_type}</td>
-                    <td class="px-4 py-3">$${parseFloat(item.total_revenue || 0).toFixed(2)}</td>
+                    <td class="px-4 py-3">Rs${parseFloat(item.total_revenue || 0).toFixed(2)}</td>
                     <td class="px-4 py-3">${item.vehicle_count}</td>
-                    <td class="px-4 py-3">$${avgRevenue.toFixed(2)}</td>
+                    <td class="px-4 py-3">Rs${avgRevenue.toFixed(2)}</td>
                 `;
                 tableBody.appendChild(row);
             });

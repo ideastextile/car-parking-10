@@ -31,6 +31,7 @@ ALLOWED_HOSTS = ['*']
 # Application definition
 
 INSTALLED_APPS = [
+    'jazzmin',  # must be before 'django.contrib.admin'
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -39,6 +40,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'corsheaders',
     'parking',
+    'django_extensions',
   
 ]
 
@@ -109,14 +111,11 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'Asia/Karachi'
 
-USE_I18N = True
-
+TIME_ZONE = "Asia/Karachi"
 USE_TZ = True
-
 # Ensure proper timezone handling for AWS deployment
-import os
+
 if 'TZ' not in os.environ:
     os.environ['TZ'] = 'Asia/Karachi'
 
@@ -165,3 +164,22 @@ if not DEBUG:
 LOGIN_URL = '/accounts/login/'
 LOGIN_REDIRECT_URL = '/dashboard/'
 LOGOUT_REDIRECT_URL = '/accounts/login/'
+
+
+
+# CSRF Settings for proxied domain
+CSRF_TRUSTED_ORIGINS = [
+    'https://gtk-began-newton-instance.trycloudflare.com',
+    'http://localhost:8000',
+    'http://127.0.0.1:8000',
+]
+
+
+
+JAZZMIN_SETTINGS = {
+    "site_title": "Parking Admin",
+    "site_header": "🚗 Parking Management",
+    "welcome_sign": "Welcome to Parking Dashboard",
+    "theme": "lux",  # Bootstrap theme (from Bootswatch)
+    "show_ui_builder": True,  # Live color customization in admin
+}

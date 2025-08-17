@@ -1,13 +1,12 @@
 {% extends 'parking/base.html' %}
 
 {% block title %}Pricing Settings - SmartPark{% endblock %}
-
 {% block content %}
 <div class="container mx-auto p-4">
     <h1 class="text-3xl font-bold mb-6">💰 Pricing Settings</h1>
 
     <div class="bg-white rounded-2xl shadow-lg p-6 mb-8">
-        <h2 class="text-xl font-semibold mb-4">Set Hourly Rates for Vehicle Types</h2>
+        <h2 class="text-xl font-semibold mb-4">Set Fixed Rates for Vehicle Types</h2>
         
         <form id="pricing-form" class="space-y-6">
             {% csrf_token %}
@@ -25,9 +24,9 @@
                            name="car_price" 
                            step="0.01" 
                            min="0" 
-                           value="{{ pricing.car_price_per_hour|default:5.00 }}"
+                           value="{{ pricing.car_price|default:50.00 }}"
                            class="w-24 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
-                    <span class="text-sm text-gray-500">per hour</span>
+                    <span class="text-sm text-gray-500">per entry</span>
                 </div>
             </div>
 
@@ -38,15 +37,15 @@
                     <h3 class="text-lg font-semibold text-green-700">Motorcycle Pricing</h3>
                 </div>
                 <div class="flex items-center space-x-4">
-                    <label class="text-sm font-medium text-gray-700">Price  (Rs):</label>
+                    <label class="text-sm font-medium text-gray-700">Price (Rs):</label>
                     <input type="number" 
                            id="motorcycle-price" 
                            name="motorcycle_price" 
                            step="0.01" 
                            min="0" 
-                           value="{{ pricing.motorcycle_price_per_hour|default:3.00 }}"
+                           value="{{ pricing.motorcycle_price|default:20.00 }}"
                            class="w-24 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500">
-                    <span class="text-sm text-gray-500">per hour</span>
+                    <span class="text-sm text-gray-500">per entry</span>
                 </div>
             </div>
 
@@ -57,15 +56,15 @@
                     <h3 class="text-lg font-semibold text-orange-700">Others (Trucks, Vans, etc.)</h3>
                 </div>
                 <div class="flex items-center space-x-4">
-                    <label class="text-sm font-medium text-gray-700">Price(Rs):</label>
+                    <label class="text-sm font-medium text-gray-700">Price (Rs):</label>
                     <input type="number" 
                            id="others-price" 
                            name="others_price" 
                            step="0.01" 
                            min="0" 
-                           value="{{ pricing.others_price_per_hour|default:7.00 }}"
+                           value="{{ pricing.others_price|default:30.00 }}"
                            class="w-24 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-orange-500">
-                    <span class="text-sm text-gray-500">per hour</span>
+                    <span class="text-sm text-gray-500">per entry</span>
                 </div>
             </div>
 
@@ -86,25 +85,26 @@
             <div class="text-center p-4 bg-blue-100 rounded-lg">
                 <div class="text-2xl mb-2">🚗</div>
                 <div class="font-semibold">Cars</div>
-                <div class="text-2xl font-bold text-blue-600" id="preview-car-price">Rs{{ pricing.car_price_per_hour|default:5.00 }}</div>
-                <div class="text-sm text-gray-600">per hour</div>
+                <div class="text-2xl font-bold text-blue-600" id="preview-car-price">Rs{{ pricing.car_price|default:50.00 }}</div>
+                <div class="text-sm text-gray-600">per entry</div>
             </div>
             <div class="text-center p-4 bg-green-100 rounded-lg">
                 <div class="text-2xl mb-2">🏍️</div>
                 <div class="font-semibold">Motorcycles</div>
-                <div class="text-2xl font-bold text-green-600" id="preview-motorcycle-price">Rs{{ pricing.motorcycle_price_per_hour|default:3.00 }}</div>
-                <div class="text-sm text-gray-600">per hour</div>
+                <div class="text-2xl font-bold text-green-600" id="preview-motorcycle-price">Rs{{ pricing.motorcycle_price|default:20.00 }}</div>
+                <div class="text-sm text-gray-600">per entry</div>
             </div>
             <div class="text-center p-4 bg-orange-100 rounded-lg">
                 <div class="text-2xl mb-2">🚚</div>
                 <div class="font-semibold">Others</div>
-                <div class="text-2xl font-bold text-orange-600" id="preview-others-price">Rs{{ pricing.others_price_per_hour|default:7.00 }}</div>
-                <div class="text-sm text-gray-600">per hour</div>
+                <div class="text-2xl font-bold text-orange-600" id="preview-others-price">Rs{{ pricing.others_price|default:30.00 }}</div>
+                <div class="text-sm text-gray-600">per entry</div>
             </div>
         </div>
     </div>
 </div>
 {% endblock %}
+
 
 {% block extra_js %}
 <script>
@@ -116,9 +116,9 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Update preview when inputs change
     function updatePreview() {
-        document.getElementById('preview-car-price').textContent = '$' + parseFloat(carPriceInput.value || 0).toFixed(2);
-        document.getElementById('preview-motorcycle-price').textContent = '$' + parseFloat(motorcyclePriceInput.value || 0).toFixed(2);
-        document.getElementById('preview-others-price').textContent = '$' + parseFloat(othersPriceInput.value || 0).toFixed(2);
+        document.getElementById('preview-car-price').textContent = 'Rs' + parseFloat(carPriceInput.value || 0).toFixed(2);
+        document.getElementById('preview-motorcycle-price').textContent = 'Rs' + parseFloat(motorcyclePriceInput.value || 0).toFixed(2);
+        document.getElementById('preview-others-price').textContent = 'Rs' + parseFloat(othersPriceInput.value || 0).toFixed(2);
     }
     
     carPriceInput.addEventListener('input', updatePreview);

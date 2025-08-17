@@ -1,0 +1,115 @@
+{% extends 'parking/base.html' %}
+{% load static %}
+
+{% block title %}Reports Dashboard{% endblock %}
+
+{% block extra_css %}
+<!-- Tailwind already load ho to extra css ki zarurat nahi hogi -->
+{% endblock %}
+
+{% block content %}
+<div class="p-6 bg-gray-50 min-h-screen">
+    
+    <!-- Header -->
+    <div class="mb-8">
+        <h2 class="text-3xl font-bold text-gray-800 flex items-center gap-2">
+            📊 Reports Dashboard
+        </h2>
+        <p class="text-gray-500">Generate and manage advanced parking reports</p>
+    </div>
+    
+    <!-- Stats Overview -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <div class="bg-white rounded-2xl shadow p-6 text-center hover:shadow-lg transition">
+            <div class="text-4xl font-bold text-indigo-600">{{ currently_parked }}</div>
+            <p class="text-gray-500 uppercase tracking-wider text-sm">Currently Parked</p>
+        </div>
+        <div class="bg-white rounded-2xl shadow p-6 text-center hover:shadow-lg transition relative">
+            <div class="text-4xl font-bold text-pink-600">{{ long_term_alerts }}</div>
+            <p class="text-gray-500 uppercase tracking-wider text-sm">Long-term Alerts</p>
+            {% if long_term_alerts > 0 %}
+                <span class="absolute top-3 right-3 bg-red-500 text-white px-3 py-1 rounded-full text-xs font-semibold">
+                    Attention
+                </span>
+            {% endif %}
+        </div>
+        <div class="bg-white rounded-2xl shadow p-6 text-center hover:shadow-lg transition">
+            <div class="text-4xl font-bold text-green-600">{{ recent_reports|length }}</div>
+            <p class="text-gray-500 uppercase tracking-wider text-sm">Recent Reports</p>
+        </div>
+        <div class="bg-white rounded-2xl shadow p-6 text-center hover:shadow-lg transition">
+            <div class="text-2xl font-bold text-blue-600">{{ parking_name|default:"All" }}</div>
+            <p class="text-gray-500 uppercase tracking-wider text-sm">Parking Location</p>
+        </div>
+    </div>
+    
+    <!-- Report Actions -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-10">
+        <a href="{% url 'parking:entry_exit_discrepancy_report' %}" 
+           class="bg-gradient-to-r from-indigo-500 to-purple-500 p-6 rounded-2xl text-white shadow hover:scale-[1.02] transition">
+            <h4 class="text-xl font-semibold mb-2">🚗 Entry & Exit Discrepancy</h4>
+            <p class="opacity-90">Track vehicles with entry but no exit records</p>
+        </a>
+        <a href="{% url 'parking:category_wise_vehicle_report' %}" 
+           class="bg-gradient-to-r from-pink-400 to-red-500 p-6 rounded-2xl text-white shadow hover:scale-[1.02] transition">
+            <h4 class="text-xl font-semibold mb-2">📈 Category-wise Report</h4>
+            <p class="opacity-90">Vehicle distribution & revenue by type</p>
+        </a>
+        <a href="{% url 'parking:exit_receipts_report' %}" 
+           class="bg-gradient-to-r from-blue-400 to-cyan-400 p-6 rounded-2xl text-white shadow hover:scale-[1.02] transition">
+            <h4 class="text-xl font-semibold mb-2">🧾 Exit Receipts</h4>
+            <p class="opacity-90">Comprehensive exit transaction records</p>
+        </a>
+        <a href="{% url 'parking:old_parked_receipts_report' %}" 
+           class="bg-gradient-to-r from-pink-400 to-yellow-400 p-6 rounded-2xl text-white shadow hover:scale-[1.02] transition">
+            <h4 class="text-xl font-semibold mb-2">⏰ Old Parked Receipts</h4>
+            <p class="opacity-90">Long-term parking charges & receipts</p>
+        </a>
+        <a href="{% url 'parking:vehicle_tracking_dashboard' %}" 
+           class="bg-gradient-to-r from-yellow-200 to-orange-300 p-6 rounded-2xl text-gray-800 shadow hover:scale-[1.02] transition">
+            <h4 class="text-xl font-semibold mb-2">🎯 Vehicle Tracking</h4>
+            <p class="opacity-90">Monitor and manage vehicle status</p>
+        </a>
+    </div>
+    
+    <!-- Recent Reports -->
+    <div class="bg-white rounded-2xl shadow p-6">
+        <h5 class="text-lg font-semibold mb-4 flex items-center gap-2">📋 Recent Reports</h5>
+        
+        {% if recent_reports %}
+            <div class="divide-y divide-gray-200">
+                {% for report in recent_reports %}
+                <div class="py-4 flex justify-between items-center">
+                    <div>
+                        <div class="font-medium text-gray-800">{{ report.get_report_type_display }}</div>
+                        <div class="text-gray-500 text-sm">{{ report.generated_date|date:"M d, Y H:i" }}</div>
+                    </div>
+                    <span class="px-3 py-1 rounded-full text-xs font-semibold
+                        {% if report.status == 'completed' %} bg-green-100 text-green-700
+                        {% elif report.status == 'failed' %} bg-red-100 text-red-700
+                        {% else %} bg-yellow-100 text-yellow-700
+                        {% endif %}">
+                        {{ report.get_status_display }}
+                    </span>
+                </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p class="text-gray-400 text-center py-6">No reports generated yet. Click on any card above to get started!</p>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+// Auto-refresh stats
+setInterval(function() {
+    fetch('{% url "parking:get_parking_statistics" %}')
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                document.querySelectorAll('.stats-number')[0].textContent = data.statistics.currently_parked;
+            }
+        });
+}, 30000);
+</script>
+{% endblock %}

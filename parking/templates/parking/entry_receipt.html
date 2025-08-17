@@ -1,3 +1,4 @@
+
 {% extends 'parking/base.html' %}
 
 {% block title %}Entry Receipt{% endblock %}
@@ -8,17 +9,17 @@
 </div>
 
 <div class="receipt max-w-xl mx-auto bg-white/70 backdrop-blur-lg border border-gray-300 p-6 rounded-2xl shadow-2xl print:shadow-none print:bg-white print:p-0">
-   <div class="text-5xl text-center mb-3">
-  {% if vehicle_type == "motorcycle" %}
-    🏍️
-  {% elif vehicle_type == "car" %}
-    🚗
-  {% elif vehicle_type == "others" %}
-    🚚
-  {% else %}
-    🚚
-  {% endif %}
-</div>
+    <div class="text-5xl text-center mb-3">
+        {% if vehicle_type == "motorcycle" %}
+            🏍️
+        {% elif vehicle_type == "car" %}
+            🚗
+        {% elif vehicle_type == "others" %}
+            🚚
+        {% else %}
+            🚚
+        {% endif %}
+    </div>
 
     <div class="text-center mb-6">
         <h2 class="text-xl font-semibold">{{ request.user.profile.parking_name }}</h2>
@@ -41,12 +42,28 @@
                     <td class="py-2 font-mono font-semibold text-blue-700">{{ token_id }}</td>
                 </tr>
                 <tr>
+                    {% load tz %}
                     <th class="py-2 font-medium">Entry Time:</th>
-                    <td class="py-2">{{ entry_time }}</td>
+                  <td class="py-2">{{ entry.entry_time|localtime|date:"d M Y, h:i A" }}</td>
                 </tr>
                 <tr>
-                    <th class="py-2 font-medium">Price</th>
-                    <td class="py-2" id="hourly-rate">Loading...</td>
+                    <th class="py-2 font-medium">Entry Fee:</th>
+                    <td class="py-2">
+                        {% if is_monthly_pass %}
+                            <span class="text-green-600 font-semibold">FREE (Monthly Pass)</span>
+                        {% else %}
+                            <span class="font-semibold text-blue-600">
+                                {% if vehicle_type == 'car' %}
+                                    Rs {{ pricing.car_price }}
+                                {% elif vehicle_type == 'motorcycle' %}
+                                    Rs {{ pricing.motorcycle_price }}
+                                {% else %}
+                                    Rs {{ pricing.others_price }}
+                                {% endif %}
+                                (Fixed Rate)
+                            </span>
+                        {% endif %}
+                    </td>
                 </tr>
                 {% if is_monthly_pass %}
                 <tr>
@@ -73,9 +90,9 @@
 
     <div class="text-sm bg-blue-50 text-blue-900 rounded-lg p-4 mt-4">
         ⚠️ Please keep this receipt safe. You'll need the token and plate number to exit.
- {% if receipt_notice %}
-    <span>{{ receipt_notice.message }}</span>
-{% endif %}
+        {% if receipt_notice %}
+            <span>{{ receipt_notice.message }}</span>
+        {% endif %}
     </div>
 
     <div class="text-center mt-6 print:hidden">
@@ -85,6 +102,7 @@
     </div>
 </div>
 {% endblock %}
+
 
 {% block extra_css %}
 <style>
@@ -108,27 +126,26 @@
 {% block extra_js %}
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    // Fetch current pricing and display on receipt
     fetch('/api/current-pricing/')
         .then(response => response.json())
         .then(data => {
-            const vehicleType = '{{ vehicle_type }}';
+            let vehicleType = '{{ vehicle_type|lower }}';  // 👈 ensure lowercase
             let rate = 0;
-            
+
             if (vehicleType === 'car') {
                 rate = data.car_price;
             } else if (vehicleType === 'motorcycle') {
                 rate = data.motorcycle_price;
-            } else if (vehicleType === 'others') {
+            } else {
                 rate = data.others_price;
             }
-            
+
             const hourlyRateElement = document.getElementById('hourly-rate');
             if (hourlyRateElement) {
                 {% if is_monthly_pass %}
                     hourlyRateElement.innerHTML = '<span class="text-green-600 font-semibold">FREE (Monthly Pass)</span>';
                 {% else %}
-                    hourlyRateElement.innerHTML = '<span class="font-semibold text-blue-600">Rs' + rate.toFixed(2) + '</span>';
+                    hourlyRateElement.innerHTML = '<span class="font-semibold text-blue-600">Rs ' + rate.toFixed(2) + ' (Fixed Rate)</span>';
                 {% endif %}
             }
         })
@@ -141,4 +158,5 @@ document.addEventListener('DOMContentLoaded', function() {
         });
 });
 </script>
+
 {% endblock %}

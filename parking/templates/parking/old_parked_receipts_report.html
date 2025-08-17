@@ -1,0 +1,323 @@
+{% extends 'parking/base.html' %}
+{% load static %}
+
+{% block title %}Old Parked Receipts Report{% endblock %}
+
+{% block extra_css %}
+<style>
+    .report-container {
+        background: white;
+        border-radius: 10px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        padding: 30px;
+        margin: 20px 0;
+    }
+    
+    .report-header {
+        border-bottom: 2px solid #007bff;
+        padding-bottom: 15px;
+        margin-bottom: 25px;
+    }
+    
+    .report-title {
+        color: #007bff;
+        font-size: 28px;
+        font-weight: bold;
+        margin: 0;
+    }
+    
+    .report-subtitle {
+        color: #6c757d;
+        font-size: 16px;
+        margin-top: 5px;
+    }
+    
+    .filter-section {
+        background: #f8f9fa;
+        border-radius: 8px;
+        padding: 20px;
+        margin-bottom: 25px;
+    }
+    
+    .filter-row {
+        display: flex;
+        gap: 15px;
+        align-items: end;
+        flex-wrap: wrap;
+    }
+    
+    .filter-group {
+        flex: 1;
+        min-width: 200px;
+    }
+    
+    .filter-group label {
+        display: block;
+        margin-bottom: 5px;
+        font-weight: 600;
+        color: #495057;
+    }
+    
+    .form-control {
+        width: 100%;
+        padding: 8px 12px;
+        border: 1px solid #ced4da;
+        border-radius: 4px;
+        font-size: 14px;
+    }
+    
+    .btn {
+        padding: 8px 20px;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 14px;
+        font-weight: 500;
+        text-decoration: none;
+        display: inline-block;
+        text-align: center;
+    }
+    
+    .btn-primary {
+        background: #007bff;
+        color: white;
+    }
+    
+    .btn-success {
+        background: #28a745;
+        color: white;
+    }
+    
+    .btn:hover {
+        opacity: 0.9;
+    }
+    
+    .table-container {
+        background: white;
+        border-radius: 8px;
+        overflow: hidden;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    
+    .table {
+        width: 100%;
+        margin: 0;
+        border-collapse: collapse;
+    }
+    
+    .table th {
+        background: #f8f9fa;
+        padding: 15px;
+        text-align: left;
+        font-weight: 600;
+        color: #495057;
+        border-bottom: 2px solid #dee2e6;
+    }
+    
+    .table td {
+        padding: 12px 15px;
+        border-bottom: 1px solid #dee2e6;
+    }
+    
+    .table tbody tr:hover {
+        background: #f8f9fa;
+    }
+    
+    .badge {
+        padding: 4px 8px;
+        border-radius: 12px;
+        font-size: 12px;
+        font-weight: 500;
+    }
+    
+    .badge-danger {
+        background: #f8d7da;
+        color: #721c24;
+    }
+    
+    .loading {
+        text-align: center;
+        padding: 40px;
+        color: #6c757d;
+    }
+    
+    .no-data {
+        text-align: center;
+        padding: 40px;
+        color: #6c757d;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="report-container">
+        <div class="report-header">
+            <h1 class="report-title">Old Parked Receipts Report</h1>
+            <p class="report-subtitle">View vehicles parked for an extended duration</p>
+        </div>
+        
+        <div class="filter-section">
+            <div class="filter-row">
+                <div class="filter-group">
+                    <label for="days-parked">Minimum Days Parked</label>
+                    <input type="number" id="days-parked" class="form-control" value="30" min="1">
+
+                </div>
+                <div class="filter-group">
+                    <button id="generate-report" class="btn btn-primary">Generate Report</button>
+                </div>
+                <div class="filter-group">
+                    <button id="export-csv" class="btn btn-success">Export CSV</button>
+                </div>
+            </div>
+        </div>
+        
+        <div id="loading" class="loading" style="display: none;">
+            <div class="spinner-border text-primary" role="status">
+                <span class="sr-only">Loading...</span>
+            </div>
+            <p>Generating report...</p>
+        </div>
+        
+        <div id="report-content" style="display: none;">
+            <div class="table-container" style="margin-top: 30px;">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>License Plate</th>
+                            <th>Token Number</th>
+                            <th>Entry Time</th>
+                            <th>Days Parked</th>
+                            <th>Vehicle Type</th>
+                        </tr>
+                    </thead>
+                    <tbody id="receipts-table-body">
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <div id="no-data" class="no-data" style="display: none;">
+            <h4>No Data Available</h4>
+            <p>No old parked vehicles found for the selected criteria.</p>
+        </div>
+    </div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const daysParkedInput = document.getElementById('days-parked');
+    const generateBtn = document.getElementById('generate-report');
+    const exportBtn = document.getElementById('export-csv');
+    const loading = document.getElementById('loading');
+    const reportContent = document.getElementById('report-content');
+    const noData = document.getElementById('no-data');
+
+    let currentReportData = null;
+
+    generateBtn.addEventListener('click', function() {
+        const minDays = daysParkedInput.value;
+        generateReport(minDays);
+    });
+
+    exportBtn.addEventListener('click', function() {
+        if (!currentReportData) {
+            alert('Please generate a report first.');
+            return;
+        }
+        const minDays = daysParkedInput.value;
+        exportReport(minDays);
+    });
+
+    function generateReport(minDays) {
+        loading.style.display = 'block';
+        reportContent.style.display = 'none';
+        noData.style.display = 'none';
+
+        fetch(`{% url "parking:old_parked_receipts_report" %}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+            },
+            body: JSON.stringify({
+                period: `last_${minDays}_days`,
+                export_format: 'json'
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            loading.style.display = 'none';
+
+            if (data.success && data.data.long_term_records.length > 0) {
+                currentReportData = data.data.long_term_records;
+                displayReport(currentReportData);
+                reportContent.style.display = 'block';
+            } else {
+                noData.style.display = 'block';
+            }
+        })
+        .catch(error => {
+            loading.style.display = 'none';
+            console.error('Error:', error);
+            alert('Error generating report. Please try again.');
+        });
+    }
+
+    function displayReport(data) {
+        const tableBody = document.getElementById('receipts-table-body');
+        tableBody.innerHTML = '';
+
+        data.forEach(record => {
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td><strong>${record.license_plate}</strong></td>
+                <td>${record.token_number || 'N/A'}</td>
+                <td>${new Date(record.entry_time).toLocaleString()}</td>
+                <td><span class="badge badge-danger">${record.days_parked} days</span></td>
+                <td>${record.vehicle_type || 'N/A'}</td>
+            `;
+            tableBody.appendChild(row);
+        });
+    }
+
+    function exportReport(minDays) {
+        fetch(`{% url "parking:old_parked_receipts_report" %}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+            },
+            body: JSON.stringify({
+                period: `last_${minDays}_days`,
+                export_format: 'csv'
+            })
+        })
+        .then(response => {
+            if (response.ok && response.headers.get('content-type').includes('text/csv')) {
+                return response.blob();
+            } else {
+                throw new Error('CSV export failed');
+            }
+        })
+        .then(blob => {
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `old_parked_receipts_${minDays}_days.csv`;
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+        })
+        .catch(error => {
+            console.error('Export Error:', error);
+            alert('Error exporting report. Please try again.');
+        });
+    }
+
+    // Auto-generate report on load
+    generateReport(daysParkedInput.value);
+});
+</script>
+
+{% endblock %}

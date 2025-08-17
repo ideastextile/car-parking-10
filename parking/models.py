@@ -52,6 +52,7 @@ class ParkingRecord(models.Model):
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='parked')
     pass_expires = models.DateTimeField(null=True, blank=True)
     parking_name = models.CharField(max_length=100)
+    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
     # Revenue tracking fields
     parking_fee = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
     payment_status = models.CharField(max_length=20, choices=[
@@ -85,45 +86,30 @@ class ParkingRecord(models.Model):
             duration = timezone.now() - self.entry_time
             return int(duration.total_seconds() / 60)
     
+
     def calculate_parking_fee(self):
-        """Calculate parking fee based on duration and vehicle type using dynamic pricing"""
+        """Calculate parking fee dynamically based on staff's PricingConfig"""
         if self.vehicle.is_monthly_pass_holder:
             return 0.00
-        
-        duration_hours = self.get_parking_duration() / 60
-        
-        # Get pricing configuration for the parking owner
-        # Find the user who owns this parking record
+
+        from .models import PricingConfig
         from django.contrib.auth.models import User
-        try:
-            # Get the first admin user or the user associated with this parking
-            user = User.objects.filter(is_staff=True).first()
-            if not user:
-                user = User.objects.first()
-            
-            pricing_config = PricingConfig.get_pricing_for_user(user)
-            
-            # Get rate based on vehicle type
-            if self.vehicle.vehicle_type == 'car':
-                base_rate = float(pricing_config.car_price_per_hour)
-            elif self.vehicle.vehicle_type == 'motorcycle':
-                base_rate = float(pricing_config.motorcycle_price_per_hour)
-            else:  # others
-                base_rate = float(pricing_config.others_price_per_hour)
-        except:
-            # Fallback to default rates if pricing config fails
-            if self.vehicle.vehicle_type == 'car':
-                base_rate = 5.00
-            elif self.vehicle.vehicle_type == 'motorcycle':
-                base_rate = 3.00
-            else:
-                base_rate = 7.00
-        
-        # Minimum charge for first hour
-        if duration_hours <= 1:
-            return base_rate
-        else:
-            return base_rate * duration_hours
+
+        # Staff user (jisne entry banayi)
+        user = self.created_by or User.objects.filter(is_staff=True).first() or User.objects.first()
+
+        # Us user ka pricing config
+        pricing_config = PricingConfig.get_pricing_for_user(user)
+
+        rates = {
+            "car": float(pricing_config.car_price),
+            "motorcycle": float(pricing_config.motorcycle_price),
+            "others": float(pricing_config.others_price),
+        }
+
+        return rates.get(self.vehicle.vehicle_type, rates["car"])
+
+
     
     def __str__(self):
         return f"{self.vehicle.license_plate} - {self.token_number}"
@@ -142,9 +128,9 @@ class ParkingSettings(models.Model):
 class PricingConfig(models.Model):
     """Pricing configuration for different vehicle types"""
     user = models.ForeignKey(User, on_delete=models.CASCADE)
-    car_price_per_hour = models.DecimalField(max_digits=10, decimal_places=2, default=5.00)
-    motorcycle_price_per_hour = models.DecimalField(max_digits=10, decimal_places=2, default=3.00)
-    others_price_per_hour = models.DecimalField(max_digits=10, decimal_places=2, default=7.00)
+    car_price = models.DecimalField(max_digits=10, decimal_places=2, default=50.00)
+    motorcycle_price = models.DecimalField(max_digits=10, decimal_places=2, default=20.00)
+    others_price = models.DecimalField(max_digits=10, decimal_places=2, default=60.00)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     
@@ -161,9 +147,9 @@ class PricingConfig(models.Model):
         pricing, created = cls.objects.get_or_create(
             user=user,
             defaults={
-                'car_price_per_hour': 5.00,
-                'motorcycle_price_per_hour': 3.00,
-                'others_price_per_hour': 7.00
+                'car_price': 50.00,
+                'motorcycle_price': 20.00,
+                'others_price': 60.00
             }
         )
         return pricing
@@ -176,3 +162,173 @@ class ReceiptNotice(models.Model):
 
     def __str__(self):
         return "Receipt Footer Message"
+
+
+# New models for enhanced reporting functionality
+
+class EntryExitDiscrepancy(models.Model):
+    """Track discrepancies between entry and exit records"""
+    DISCREPANCY_TYPE_CHOICES = [
+        ('entry_only', 'Entry Only'),
+        ('exit_only', 'Exit Only'), 
+        ('time_mismatch', 'Time Mismatch')
+    ]
+    
+    vehicle = models.ForeignKey(Vehicle, on_delete=models.CASCADE)
+    parking_record = models.ForeignKey(ParkingRecord, on_delete=models.CASCADE, null=True, blank=True)
+    discrepancy_type = models.CharField(max_length=20, choices=DISCREPANCY_TYPE_CHOICES)
+    detected_date = models.DateTimeField(auto_now_add=True)
+    resolved = models.BooleanField(default=False)
+    resolution_notes = models.TextField(blank=True)
+    parking_name = models.CharField(max_length=100)
+    
+    class Meta:
+        verbose_name = "Entry Exit Discrepancy"
+        verbose_name_plural = "Entry Exit Discrepancies"
+    
+    def __str__(self):
+        return f"{self.vehicle.license_plate} - {self.get_discrepancy_type_display()}"
+
+
+class MonthlyCard(models.Model):
+    """Monthly parking card management"""
+    STATUS_CHOICES = [
+        ('active', 'Active'),
+        ('expired', 'Expired'),
+        ('suspended', 'Suspended')
+    ]
+    
+    vehicle = models.ForeignKey(Vehicle, on_delete=models.CASCADE)
+    card_number = models.CharField(max_length=20, unique=True)
+    issue_date = models.DateTimeField(auto_now_add=True)
+    expiry_date = models.DateTimeField()
+    amount_paid = models.DecimalField(max_digits=10, decimal_places=2)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='active')
+    parking_name = models.CharField(max_length=100)
+    renewal_count = models.IntegerField(default=0)
+    
+    class Meta:
+        verbose_name = "Monthly Card"
+        verbose_name_plural = "Monthly Cards"
+    
+    def __str__(self):
+        return f"{self.card_number} - {self.vehicle.license_plate}"
+    
+    def is_expired(self):
+        return timezone.now() > self.expiry_date
+    
+    def days_until_expiry(self):
+        if self.is_expired():
+            return 0
+        delta = self.expiry_date - timezone.now()
+        return delta.days
+
+
+class LongTermParking(models.Model):
+    """Track vehicles parked for extended periods"""
+    PAYMENT_STATUS_CHOICES = [
+        ('pending', 'Pending'),
+        ('paid', 'Paid'),
+        ('overdue', 'Overdue')
+    ]
+    
+    parking_record = models.OneToOneField(ParkingRecord, on_delete=models.CASCADE)
+    alert_generated = models.BooleanField(default=False)
+    alert_date = models.DateTimeField(null=True, blank=True)
+    days_parked = models.IntegerField(default=0)
+    additional_charges = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    charge_applied_date = models.DateTimeField(null=True, blank=True)
+    payment_status = models.CharField(max_length=20, choices=PAYMENT_STATUS_CHOICES, default='pending')
+    
+    class Meta:
+        verbose_name = "Long Term Parking"
+        verbose_name_plural = "Long Term Parking Records"
+    
+    def __str__(self):
+        return f"{self.parking_record.vehicle.license_plate} - {self.days_parked} days"
+    
+    def calculate_additional_charges(self):
+        """Calculate additional charges for long-term parking"""
+        if self.days_parked <= 1:
+            return 0
+        
+        # Progressive charging: $10 per day after first day
+        base_charge = 10.00
+        additional_days = self.days_parked - 1
+        return base_charge * additional_days
+
+
+class ReportGeneration(models.Model):
+    """Track generated reports"""
+    REPORT_TYPE_CHOICES = [
+        ('entry_exit_discrepancy', 'Entry Exit Discrepancy'),
+        ('category_wise_vehicle', 'Category Wise Vehicle'),
+        ('monthly_cards_financial', 'Monthly Cards Financial'),
+        ('exit_receipts', 'Exit Receipts'),
+        ('old_parked_receipts', 'Old Parked Receipts')
+    ]
+    
+    STATUS_CHOICES = [
+        ('generating', 'Generating'),
+        ('completed', 'Completed'),
+        ('failed', 'Failed')
+    ]
+    
+    report_type = models.CharField(max_length=50, choices=REPORT_TYPE_CHOICES)
+    generated_by = models.ForeignKey(User, on_delete=models.CASCADE)
+    generated_date = models.DateTimeField(auto_now_add=True)
+    date_range_start = models.DateTimeField()
+    date_range_end = models.DateTimeField()
+    parking_name = models.CharField(max_length=100)
+    file_path = models.CharField(max_length=500, blank=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='generating')
+    
+    class Meta:
+        verbose_name = "Report Generation"
+        verbose_name_plural = "Report Generations"
+        ordering = ['-generated_date']
+    
+    def __str__(self):
+        return f"{self.get_report_type_display()} - {self.generated_date.strftime('%Y-%m-%d')}"
+
+
+class VehicleReceipt(models.Model):
+    """Track vehicle exit receipts"""
+    parking_record = models.OneToOneField(ParkingRecord, on_delete=models.CASCADE)
+    receipt_number = models.CharField(max_length=20, unique=True)
+    generated_date = models.DateTimeField(auto_now_add=True)
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    payment_method = models.CharField(max_length=20, choices=[
+        ('cash', 'Cash'),
+        ('card', 'Card'),
+        ('digital', 'Digital'),
+        ('monthly_pass', 'Monthly Pass')
+    ], default='cash')
+    
+    class Meta:
+        verbose_name = "Vehicle Receipt"
+        verbose_name_plural = "Vehicle Receipts"
+    
+    def __str__(self):
+        return f"Receipt {self.receipt_number} - {self.parking_record.vehicle.license_plate}"
+    
+    def save(self, *args, **kwargs):
+        if not self.receipt_number:
+            self.receipt_number = self.generate_receipt_number()
+        super().save(*args, **kwargs)
+    
+    def generate_receipt_number(self):
+        """Generate unique receipt number"""
+        while True:
+            receipt_num = f"RCP{timezone.now().strftime('%Y%m%d')}{random.randint(1000, 9999)}"
+            if not VehicleReceipt.objects.filter(receipt_number=receipt_num).exists():
+                return receipt_num
+
+
+class ResetCode(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE)
+    code = models.CharField(max_length=10, default="1010")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.user.username}'s reset code"

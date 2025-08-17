@@ -1,0 +1,173 @@
+{% extends 'parking/base.html' %}
+{% load static %}
+
+{% block content %}
+<style>
+    body {
+        background: linear-gradient(135deg, #1e3c72, #2a5298);
+        color: #fff;
+        font-family: 'Segoe UI', sans-serif;
+    }
+
+    .dashboard-card {
+        background: rgba(255, 255, 255, 0.1);
+        border-radius: 20px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        padding: 2rem;
+        margin-bottom: 2rem;
+        transition: transform 0.3s ease;
+    }
+
+    .dashboard-card:hover {
+        transform: translateY(-5px);
+    }
+
+    .dashboard-card select, .dashboard-card button {
+        background: rgba(255, 255, 255, 0.2);
+        color: #fff;
+        border: none;
+    }
+
+    .dashboard-card select:focus, .dashboard-card button:focus {
+        box-shadow: none;
+        border: 1px solid #fff;
+    }
+
+    table {
+        background-color: rgba(255, 255, 255, 0.05);
+        color: #fff;
+    }
+
+    .table th, .table td {
+        border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    .icon-btn {
+        background: rgba(255, 255, 255, 0.2);
+        color: #fff;
+        border: none;
+        padding: 0.5rem 1rem;
+        margin-left: 1rem;
+        border-radius: 10px;
+        transition: all 0.3s ease;
+    }
+
+    .icon-btn:hover {
+        background: rgba(255, 255, 255, 0.4);
+        transform: scale(1.05);
+    }
+</style>
+
+<div class="container mt-5">
+    <div class="text-center mb-5">
+        <h2><i class="fas fa-chart-line"></i> Monthly Cards Financial Report</h2>
+    </div>
+
+    <!-- Filter & Export Form -->
+    <form id="report-form" class="dashboard-card">
+        <div class="row g-3 align-items-end">
+            <div class="col-md-5">
+                <label for="period" class="form-label">Select Period</label>
+                <select class="form-select" id="period" name="period">
+                    <option value="daily">Daily</option>
+                    <option value="weekly">Weekly</option>
+                    <option value="monthly" selected>Monthly</option>
+                </select>
+            </div>
+            <div class="col-md-5">
+                <label for="export_format" class="form-label">Export Format</label>
+                <select class="form-select" id="export_format" name="export_format">
+                    <option value="json">JSON</option>
+                    <option value="csv">CSV</option>
+                </select>
+            </div>
+            <div class="col-md-2 d-grid">
+                <button type="submit" class="btn btn-light icon-btn"><i class="fas fa-file-export"></i> Generate</button>
+            </div>
+        </div>
+    </form>
+
+    <!-- Report Display Section -->
+    <div id="report-result" class="dashboard-card d-none">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5><i class="fas fa-clipboard-list"></i> Summary</h5>
+            <button onclick="window.print()" class="icon-btn"><i class="fas fa-print"></i> Print</button>
+        </div>
+        <ul class="list-group list-group-flush mb-3">
+            <li class="list-group-item bg-transparent border-white text-white">Total Revenue: <strong id="total-revenue"></strong></li>
+            <li class="list-group-item bg-transparent border-white text-white">Total Cards Issued: <strong id="total-cards"></strong></li>
+            <li class="list-group-item bg-transparent border-white text-white">Start Date: <strong id="start-date"></strong></li>
+            <li class="list-group-item bg-transparent border-white text-white">End Date: <strong id="end-date"></strong></li>
+        </ul>
+
+        <h6 class="mt-4"><i class="fas fa-table"></i> Detailed Breakdown</h6>
+        <table class="table table-bordered text-center mt-3">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Revenue</th>
+                    <th>Cards Issued</th>
+                </tr>
+            </thead>
+            <tbody id="breakdown-table"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    document.getElementById("report-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        const period = document.getElementById("period").value;
+        const exportFormat = document.getElementById("export_format").value;
+
+        fetch("{% url 'parking:monthly_cards_financial_report' %}", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": "{{ csrf_token }}"
+            },
+            body: JSON.stringify({ period, export_format: exportFormat })
+        })
+            .then(res => {
+                if (exportFormat === 'csv') {
+                    return res.blob().then(blob => {
+                        const url = window.URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = `monthly_cards_financial_${period}.csv`;
+                        document.body.appendChild(a);
+                        a.click();
+                        a.remove();
+                        return;
+                    });
+                }
+                return res.json();
+            })
+            .then(data => {
+                if (!data || !data.success) return;
+
+                const result = data.data;
+                document.getElementById("total-revenue").innerText = result.total_revenue;
+                document.getElementById("total-cards").innerText = result.total_cards;
+                document.getElementById("start-date").innerText = result.start_date;
+                document.getElementById("end-date").innerText = result.end_date;
+
+                const tbody = document.getElementById("breakdown-table");
+                tbody.innerHTML = "";
+                result.breakdown.forEach(row => {
+                    const tr = document.createElement("tr");
+                    tr.innerHTML = `<td>${row.date}</td><td>${row.revenue}</td><td>${row.cards_issued}</td>`;
+                    tbody.appendChild(tr);
+                });
+
+                document.getElementById("report-result").classList.remove("d-none");
+            })
+            .catch(err => console.error(err));
+    });
+</script>
+
+<!-- Optional: Font Awesome CDN for icons -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+{% endblock %}
